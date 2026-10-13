@@ -15,14 +15,14 @@ button{cursor:pointer;background:#5b2b82;color:#fff;border:0;font-weight:700}.se
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
 .stat{padding:16px;background:#f5f1f9;border-radius:12px;text-align:center}.stat b{font-size:28px;display:block}
 table{width:100%;border-collapse:collapse;margin-top:14px}th,td{padding:10px;border-bottom:1px solid #ddd;text-align:left;vertical-align:top}th{background:#eee8f4}
-.l1{background:#fff7d6}.l2{background:#ffe3e3}.done{opacity:.55}
+.proactive{background:#e8f4ff}.p0{background:#c4e3ff}.l1{background:#fff7d6}.l2{background:#ffe3e3}.done{opacity:.55}
 .actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:7px 9px;font-size:13px}
 textarea{width:100%;min-height:180px;box-sizing:border-box;padding:12px}.hidden{display:none}
 .note{font-size:13px;color:#666}.pill{padding:4px 8px;border-radius:999px;font-weight:700;display:inline-block}.p1{background:#f6d85f}.p2{background:#f3a2a2}
 </style>
 </head>
 <body><div class="wrap">
-<div class="hero"><h1>Connexus Attendance Outreach</h1><div>Teacher tool • Grades 3–8 • Level 1 (4–7 absences) • Level 2 (8+ absences)</div></div>
+<div class="hero"><h1>Connexus Attendance Outreach</h1><div>Teacher tool • Grades 3–8 • Proactive (2–3 absences) • Level 1 (4–7 absences) • Level 2 (8+ absences)</div></div>
 <div class="card">
 <h2>1. Load the Connexus attendance export</h2>
 <input id="attendanceFile" type="file" accept=".xlsx,.xls">
@@ -31,13 +31,14 @@ textarea{width:100%;min-height:180px;box-sizing:border-box;padding:12px}.hidden{
 </div>
 <div class="card">
 <h2>2. Previous outreach history</h2>
-<p>Optional: load the outreach log downloaded the last time this tool was used. This prevents the same Level 1 or Level 2 letter from appearing again.</p>
+<p>Optional: load the outreach log downloaded the last time this tool was used. This prevents the same proactive, Level 1, or Level 2 letter from appearing again.</p>
 <input id="historyFile" type="file" accept=".xlsx,.xls,.csv">
 <p class="note">For a shared school record, keep the latest outreach log in your approved shared drive and load it here before sending letters.</p>
 </div>
 <div id="dashboard" class="card hidden">
 <h2>3. Outreach list</h2>
 <div class="grid">
+<div class="stat"><b id="need0">0</b>Proactive WebMail to send</div>
 <div class="stat"><b id="need1">0</b>Level 1 to send</div>
 <div class="stat"><b id="need2">0</b>Level 2 to send</div>
 <div class="stat"><b id="already">0</b>Already sent at current level</div>
@@ -54,6 +55,9 @@ textarea{width:100%;min-height:180px;box-sizing:border-box;padding:12px}.hidden{
 </div>
 </div>
 <script>
+const PROACTIVE_SUBJECT='Important: Attendance Requirements for This Semester';
+const P_EN="Dear Parent/Guardian,\n\nI hope this message finds you well. I'm writing to make sure you have clear information about attendance requirements for the semester, which runs from August 19 through December 18 (please refer to the school calendar: https://drive.google.com/file/d/1YA7EaptrkQEkLsKigMi4gSyTPU_gjwRK/view?usp=sharing for any non-instructional days).\n\nAttendance is tracked daily as Present or Absent based on your student's instructional engagement starting on the day that your Student Start-Up Tasks are complete. To be marked Present on a school day, your student needs to complete just ONE of the following by 11:59 PM Central Time:\n\n• Attend a LiveLesson.\n• Complete at least one lesson.\n• Complete a call with a teacher or advisor (this must include actually speaking with the teacher).\n• Complete the Attestation Form DataView.\n• Attend a school-sponsored Field Trip.\n\nStudents should not exceed 8 absences for the semester. Once a student has multiple absences, it can affect their standing and they will show as “Off Track”, so I want to flag this early so we can work together to keep things on track.\n\nIf you ever have questions about your student's attendance record or need support finding a workable routine, please don't hesitate to reach out. I'm happy to help however I can.\n\nThank you for partnering with us to help your student stay engaged and successful this semester.";
+const P_ES="Importante: Requisitos de asistencia para este semestre\n\nEstimado padre, madre o tutor:\n\nEspero que se encuentre bien. Le escribo para asegurarme de que tenga información clara sobre los requisitos de asistencia para este semestre, que se extiende del 19 de agosto al 18 de diciembre (consulte el calendario escolar: https://drive.google.com/file/d/1YA7EaptrkQEkLsKigMi4gSyTPU_gjwRK/view?usp=sharing para conocer los días en los que no habrá clases).\n\nLa asistencia se registra diariamente como Presente o Ausente, según la participación académica de su estudiante, a partir del día en que complete las Tareas de Inicio del Estudiante (Student Start-Up Tasks).\n\nPara que su estudiante sea marcado como Presente en un día escolar, solo necesita completar UNA de las siguientes actividades antes de las 11:59 p. m., hora central:\n\n• Asistir a una LiveLesson.\n• Completar al menos una lección.\n• Completar una llamada con un maestro o asesor. La llamada debe incluir una conversación directa con el maestro.\n• Completar el Formulario de Certificación (Attestation Form) en DataView.\n• Asistir a una excursión o actividad escolar patrocinada por la escuela.\n\nLos estudiantes no deben exceder 8 ausencias durante el semestre. Cuando un estudiante acumula varias ausencias, esto puede afectar su situación académica y aparecerá como “Off Track” (fuera de ritmo). Por esta razón, queremos informarles sobre este requisito desde el principio para que podamos trabajar juntos y ayudar a su estudiante a mantenerse al día.\n\nSi en algún momento tiene preguntas sobre el registro de asistencia de su estudiante o necesita ayuda para establecer una rutina que funcione para su familia, no dude en comunicarse conmigo. Con gusto le ayudaré en todo lo que pueda.\n\nGracias por colaborar con nosotros para ayudar a que su estudiante se mantenga comprometido con sus estudios y tenga éxito durante este semestre.";
 const LEVEL1_SUBJECT='Attendance Warning – Action Needed';
 const LEVEL2_SUBJECT='Important Attendance Warning – Action Required';
 const L1_EN=`Dear Parent/Guardian,
@@ -180,19 +184,19 @@ document.getElementById('historyFile').addEventListener('change',async e=>{
 });
 document.getElementById('teacher').addEventListener('change',render);
 function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
-function currentLevel(n){return n>=8?'Level 2':n>=4?'Level 1':'';}
+function currentLevel(n){return n>=8?'Level 2':n>=4?'Level 1':n>=2?'Proactive':'';}
 function render(){
  const teacher=document.getElementById('teacher').value; const body=document.getElementById('rows'); body.innerHTML='';
- if(!teacher){document.getElementById('need1').textContent=0;document.getElementById('need2').textContent=0;document.getElementById('already').textContent=0;return;}
- const list=students.filter(s=>s.teacher===teacher&&s.absences>=4).sort((a,b)=>b.absences-a.absences||a.name.localeCompare(b.name));
- let n1=0,n2=0,done=0;
- list.forEach(s=>{const level=currentLevel(s.absences), sent=history.some(h=>key(h.id,h.level)===key(s.id,level)); if(sent)done++;else if(level==='Level 1')n1++;else n2++;
-  const tr=document.createElement('tr'); tr.className=(level==='Level 1'?'l1':'l2')+(sent?' done':'');
+ if(!teacher){document.getElementById('need0').textContent=0;document.getElementById('need1').textContent=0;document.getElementById('need2').textContent=0;document.getElementById('already').textContent=0;return;}
+ const list=students.filter(s=>s.teacher===teacher&&s.absences>=2).sort((a,b)=>b.absences-a.absences||a.name.localeCompare(b.name));
+ let n0=0,n1=0,n2=0,done=0;
+ list.forEach(s=>{const level=currentLevel(s.absences), sent=history.some(h=>key(h.id,h.level)===key(s.id,level)); if(sent)done++;else if(level==='Proactive')n0++;else if(level==='Level 1')n1++;else n2++;
+  const tr=document.createElement('tr'); tr.className=(level==='Proactive'?'proactive':level==='Level 1'?'l1':'l2')+(sent?' done':'');
   const prior=history.filter(h=>h.id===s.id).map(h=>h.level+' '+h.date).join('; ')||'—';
-  tr.innerHTML='<td>'+esc(s.name)+'</td><td>'+esc(s.id)+'</td><td>'+esc(s.grade)+'</td><td><b>'+s.absences+'</b></td><td><span class="pill '+(level==='Level 1'?'p1':'p2')+'">'+level+'</span></td><td>'+esc(prior)+'</td><td><div class="actions"><button data-letter="'+level+'">Letter</button><button data-outreach="'+esc(s.id)+'" data-outreach-level="'+level+'" data-outreach-abs="'+s.absences+'" class="'+(level==='Level 2'?'':'secondary')+'">'+(level==='Level 2'?'🚨':'💌')+' Start '+level+' Outreach</button><button data-copyid="'+esc(s.id)+'" class="secondary">Copy ID</button>'+(sent?'<button disabled>Already Sent</button>':'<button class="green" data-sent="'+esc(s.id)+'" data-level="'+level+'" data-name="'+esc(s.name)+'" data-abs="'+s.absences+'">Mark Sent</button>')+'</div></td>';
+  tr.innerHTML='<td>'+esc(s.name)+'</td><td>'+esc(s.id)+'</td><td>'+esc(s.grade)+'</td><td><b>'+s.absences+'</b></td><td><span class="pill '+(level==='Proactive'?'p0':level==='Level 1'?'p1':'p2')+'">'+level+'</span></td><td>'+esc(prior)+'</td><td><div class="actions"><button data-letter="'+level+'">Letter</button>'+(level==='Proactive'?'':'<button data-outreach="'+esc(s.id)+'" data-outreach-level="'+level+'" data-outreach-abs="'+s.absences+'" class="'+(level==='Level 2'?'':'secondary')+'">'+(level==='Level 2'?'🚨':'💌')+' Start '+level+' Outreach</button>')+'<button data-copyid="'+esc(s.id)+'" class="secondary">Copy ID</button>'+(sent?'<button disabled>Already Sent</button>':'<button class="green" data-sent="'+esc(s.id)+'" data-level="'+level+'" data-name="'+esc(s.name)+'" data-abs="'+s.absences+'">Mark Sent</button>')+'</div></td>';
   body.appendChild(tr);
  });
- document.getElementById('need1').textContent=n1;document.getElementById('need2').textContent=n2;document.getElementById('already').textContent=done;
+ document.getElementById('need0').textContent=n0;document.getElementById('need1').textContent=n1;document.getElementById('need2').textContent=n2;document.getElementById('already').textContent=done;
  body.querySelectorAll('[data-letter]').forEach(b=>b.onclick=()=>showLetter(b.dataset.letter));
  body.querySelectorAll('[data-outreach]').forEach(b=>b.onclick=()=>startOutreach(b.dataset.outreach,b.dataset.outreachLevel,b.dataset.outreachAbs));
  body.querySelectorAll('[data-copyid]').forEach(b=>b.onclick=()=>navigator.clipboard.writeText(b.dataset.copyid));
@@ -206,8 +210,8 @@ function startOutreach(id,level,absences){
  window.open(u.toString(),'_blank','noopener');
 }
 function showLetter(level){
- const l2=level==='Level 2'; document.getElementById('letterCard').classList.remove('hidden');document.getElementById('letterTitle').textContent=level+' Attendance Letter';
- document.getElementById('subject').textContent=l2?LEVEL2_SUBJECT:LEVEL1_SUBJECT;document.getElementById('english').value=l2?L2_EN:L1_EN;document.getElementById('spanish').value=l2?L2_ES:L1_ES;
+ const l2=level==='Level 2', proactive=level==='Proactive'; document.getElementById('letterCard').classList.remove('hidden');document.getElementById('letterTitle').textContent=level+' Attendance Letter';
+ document.getElementById('subject').textContent=proactive?PROACTIVE_SUBJECT:l2?LEVEL2_SUBJECT:LEVEL1_SUBJECT;document.getElementById('english').value=proactive?P_EN:l2?L2_EN:L1_EN;document.getElementById('spanish').value=proactive?P_ES:l2?L2_ES:L1_ES;
  document.getElementById('letterCard').scrollIntoView({behavior:'smooth'});
 }
 function markSent(d){
