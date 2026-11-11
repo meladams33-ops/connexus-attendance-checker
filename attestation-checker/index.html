@@ -1,0 +1,81 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Learning Coach Attestation Checker</title><style>
+:root{font-family:Arial,Helvetica,sans-serif;color:#18263a;background:#f4f7fb}*{box-sizing:border-box}main{max-width:860px;margin:36px auto;padding:0 20px}.hero{background:#172e4c;color:white;border-radius:18px;padding:28px 32px}.hero h1{font-size:27px;margin:0 0 7px}.hero p{color:#d6e4f6;margin:0}.panel{background:white;padding:24px 28px;border-radius:16px;margin:18px 0;box-shadow:0 2px 15px #1b304710}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;font-size:13px;font-weight:bold;margin:0 0 7px}input{width:100%;padding:12px;border:1px solid #bdcad8;border-radius:8px;font:inherit}input[type=file]{padding:15px}button{background:#1663c7;color:#fff;border:0;border-radius:9px;padding:14px 24px;font-weight:bold;font-size:16px;cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}.note{font-size:13px;color:#55687e}.legend{display:flex;gap:15px;flex-wrap:wrap;margin-top:15px}.chip{border-radius:7px;padding:7px 10px;font-size:13px;font-weight:600}.yellow{background:#fff1ac}.red{background:#ffd1d5}.orange{background:#ffe0bb}.green{background:#cef0d4}.status{white-space:pre-line;line-height:1.6;background:#f1f5fa;border-radius:10px;padding:14px;display:none}.status.error{background:#fde7e7;color:#922}.summary{font-size:15px;font-weight:600;line-height:1.7}a{color:#1663c7} .small{font-size:12px;color:#637185} @media(max-width:580px){.grid{grid-template-columns:1fr}main{margin:10px auto}.hero{padding:22px}}</style></head><body><main><div class="hero"><h1>Learning Coach Attestation Checker</h1><p>Grades 3–8: separate last week’s action items from other outstanding attestations. Completed records are excluded.</p></div><section class="panel"><label for="file">1. Choose the Learning Coach Attestation export (.xlsx)</label><input type="file" id="file" accept=".xlsx"><p class="note">Use the original Connexus export. Original columns stay in order. One row per actionable attestation. The download has separate tabs for last week and other outstanding items.</p><label for="gradefile">Grade lookup: upload the weekly attendance workbook (.xlsm or .xlsx)</label><input type="file" id="gradefile" accept=".xlsx,.xlsm"><p class="note">The raw Connexus export has no Grade column. This second file supplies grade levels from its Attestation tab using Student ID. If the first file already has a Grade column, this second upload is optional.</p><div class="grid"><div><label for="start">Previous week starts</label><input id="start" type="date"></div><div><label for="end">Previous week ends</label><input id="end" type="date"></div></div><div class="legend"><span class="chip red">Red: needs teacher review</span><span class="chip orange">Orange: attendance not updated</span></div><p class="note"><b>Entire rows</b> will be highlighted. Only items needing review or attendance updating remain. Last week and other outstanding items are on separate tabs. A form marked Approved or Denied and Attendance Updated = Yes is excluded. Red means needs review; orange means attendance update needed.</p><button id="run" disabled>Check & Download Filtered Export</button><p class="note" id="library">Preparing spreadsheet reader…</p><div class="status" id="status"></div></section><section class="panel"><b>How the principal uses it</b><p>Export the Attestation DataView → upload the export and weekly attendance workbook for grade lookup → download the filtered copy → use the <b>Last Week - Action</b> and <b>Other Outstanding</b> tabs → copy whichever rows are needed into the <b>Attestation</b> tab of the weekly attendance workbook using <b>Keep Source Formatting</b>.</p><p class="note">All processing happens inside this browser. Student data is not sent to our website by this checker. An internet connection is needed to load the spreadsheet reader on first opening. Save downloaded workbooks securely under school policy.</p></section></main>
+<script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+<script>
+(()=>{'use strict';
+const $=x=>document.getElementById(x), run=$('run'), status=$('status');
+function iso(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`}
+let now=new Date(), monday=new Date(now); monday.setDate(now.getDate()-((now.getDay()+6)%7)-7); let sunday=new Date(monday);sunday.setDate(monday.getDate()+6);
+$('start').value=iso(monday);$('end').value=iso(sunday);
+function setStatus(t,error=false){status.style.display='block';status.textContent=t;status.className='status'+(error?' error':'')}
+function ready(){if(window.ExcelJS){$('library').textContent='Spreadsheet reader ready ✓';run.disabled=false}else{$('library').textContent='The spreadsheet reader could not load. Connect to the internet and reopen this file.'}}
+if(document.readyState==='complete')ready();else window.addEventListener('load',ready);
+function dateOnly(v){if(v instanceof Date&&!isNaN(v))return iso(v);if(v&&typeof v==='object'&&v.result!=null)return dateOnly(v.result);if(typeof v==='number'){const d=new Date(Date.UTC(1899,11,30)+v*86400000);return isNaN(d)?null:d.toISOString().slice(0,10)}let s=String(v??'').trim();if(!s)return null;let m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return `${m[3]}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`;m=s.match(/^(\d{4})-(\d\d)-(\d\d)/);return m?m[0]:null}
+function txt(v){if(v==null)return '';if(typeof v==='object'){if('text'in v)return String(v.text);if('result'in v)return txt(v.result);if('richText'in v)return v.richText.map(x=>x.text).join('');}return String(v).trim()}
+function looksYes(s){return /^(yes|y|true|complete|completed|done|updated|approved|verified|1)$/i.test(s.trim())}
+function looksReviewed(s){return /^(yes|y|true|approved|denied|reviewed|verified|complete|completed|1)$/i.test(s.trim())}
+function hasSubmission(signed,signature,activity,description){return !!(dateOnly(signed)||txt(signature)||txt(activity)||txt(description))}
+function mark(cell,argb){cell.fill={type:'pattern',pattern:'solid',fgColor:{argb}};cell.font={...(cell.font||{}),color:{argb:'FF17293B'}}}
+function colMap(ws){const m=new Map();ws.getRow(1).eachCell({includeEmpty:true},(c,i)=>{const name=txt(c.value);if(name)m.set(name,i)});return m}
+function groups(m){const g=new Map();for(let [name,index] of m){const match=name.match(/^TXLCA\d+_([A-Za-z]+)(\d+)$/);if(match){const n=+match[2];if(!g.has(n))g.set(n,{});g.get(n)[match[1]]=index}}return [...g.entries()].sort((a,b)=>a[0]-b[0])}
+function value(row,index){return index?row.getCell(index).value:null}
+function notUpdated(s){return !looksYes(s)&&!dateOnly(s)}
+function gradeNum(s){const v=txt(s).trim();const m=v.match(/^(?:grade\s*)?(3|4|5|6|7|8)(?:\.0)?(?:\s*(?:st|nd|rd|th))?$/i);return m?Number(m[1]):null}
+function findGradeWorksheet(wb){return wb.worksheets.find(sheet=>{const map=colMap(sheet);return map.has('User ID')&&map.has('Grade')})}
+function lookupGrades(wb){const gradeMap=new Map();const sh=wb.getWorksheet('Attestation')||findGradeWorksheet(wb);if(!sh)return gradeMap;const head=colMap(sh);if(!head.has('User ID')||!head.has('Grade'))return gradeMap;sh.eachRow((r,n)=>{if(n===1)return;const id=txt(r.getCell(head.get('User ID')).value).replace(/\.0$/,'');const grade=gradeNum(r.getCell(head.get('Grade')).value);if(id&&grade)gradeMap.set(id,grade)});return gradeMap}
+run.addEventListener('click',async()=>{const file=$('file').files[0];if(!file){setStatus('Choose the Connexus export first.',true);return}run.disabled=true;try{
+ setStatus('Opening workbook and checking numbered attestation entries…');await new Promise(r=>setTimeout(r,30));const wb=new ExcelJS.Workbook();await wb.xlsx.load(await file.arrayBuffer());const ws=wb.worksheets.find(s=>{const m=colMap(s);return m.has('TXLCA2627_CTSigDate1')||[...m.keys()].some(k=>/^TXLCA\d+_CTSigDate1$/.test(k))});if(!ws)throw new Error('Cannot find the numbered Learning Coach Attestation fields. Upload the original Connexus attestation export.');const m=colMap(ws), gs=groups(m);if(!gs.length)throw new Error('No numbered attestation groups found.');
+ const start=$('start').value,end=$('end').value;if(!start||!end||start>end)throw new Error('Enter a valid previous-week date range.');
+ const directGrade=m.get('Grade');let gradeMap=new Map();if(!directGrade){const gf=$('gradefile').files[0];if(!gf)throw new Error('The Connexus export has no Grade column. Upload the weekly attendance workbook as the grade lookup file.');setStatus('Loading grade levels from weekly attendance workbook…');const lookup=new ExcelJS.Workbook();await lookup.xlsx.load(await gf.arrayBuffer());gradeMap=lookupGrades(lookup);if(!gradeMap.size)throw new Error('Could not find Student ID and Grade in the weekly attendance workbook. Please upload the report with its Attestation tab.');}
+ let counters={entries:0,pending:0,update:0,completed:0,skipped:0};const summary=[],qualified=[];const teacherCol=m.get('Current Homeroom Teacher'),lastCol=m.get('Last Name'),firstCol=m.get('First Name'),idCol=m.get('User ID');
+ ws.eachRow((row,rowNum)=>{if(rowNum===1)return;
+ const id=txt(value(row,idCol)).replace(/\.0$/,'');const grade=directGrade?gradeNum(value(row,directGrade)):gradeMap.get(id);
+ if(!grade||grade<3||grade>8){counters.skipped++;return}
+ for(const [number,g] of gs){
+  const submit=dateOnly(value(row,g.CTSigDate));if(!submit)continue;
+  counters.entries++;
+  const review=txt(value(row,g.HRTeacherRev));
+  const statusValue=txt(value(row,g.AttVerifyStatus));
+  const attendance=txt(value(row,g.AttendUpdated));
+  const reviewed=looksReviewed(review)||looksReviewed(statusValue)||!!dateOnly(value(row,g.HRTeacherRevDate));
+  const pending=!reviewed;
+  // Attendance updated YES closes an approved/denied submission. A signed entry
+  // lacking any review is outstanding even if attendance happens to say Yes.
+  const attendanceNeeded=reviewed&&!looksYes(attendance);
+  if(!pending&&!attendanceNeeded){counters.completed++;continue}
+  const reason=pending?'Needs teacher review':'Attendance not updated';
+  if(pending)counters.pending++;else counters.update++;
+  const color=pending?'FFFFD1D5':'FFFFE0BB';
+  qualified.push({row,number,color,reason,grade,submit,week:submit>=start&&submit<=end});
+  summary.push([txt(value(row,idCol)),txt(value(row,firstCol)),txt(value(row,lastCol)),grade,txt(value(row,teacherCol)),number,submit,dateOnly(value(row,g.DateActOccurred))||txt(value(row,g.DateActOccurred)),review,statusValue,attendance,reason]);
+ }
+ });
+ // Each action item gets one row, and completed numbered forms are blanked.
+ const output=new ExcelJS.Workbook();
+ const headerValues=[];for(let c=1;c<=ws.columnCount;c++)headerValues.push(ws.getRow(1).getCell(c).value);
+ headerValues.push('Checker Action','Checker Grade','Checker Attestation #');
+ function buildActionSheet(name,items){
+  const cleaned=output.addWorksheet(name);
+  const headrow=cleaned.addRow(headerValues);headrow.font={bold:true,color:{argb:'FFFFFFFF'}};headrow.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF173B64'}};
+  for(let c=1;c<=headerValues.length;c++)cleaned.getColumn(c).width=c>ws.columnCount?22:Math.min(45,Math.max(13,ws.getColumn(c).width||18));
+  for(const item of items){const vals=[];
+   for(let c=1;c<=ws.columnCount;c++){
+    const name=txt(ws.getRow(1).getCell(c).value);
+    const groupMatch=name.match(/^TXLCA\d+_[A-Za-z]+(\d+)$/);
+    vals.push(groupMatch&&Number(groupMatch[1])!==item.number?null:item.row.getCell(c).value);
+   }
+   vals.push(item.reason,item.grade,item.number);
+   const dest=cleaned.addRow(vals);for(let c=1;c<=headerValues.length;c++)mark(dest.getCell(c),item.color);
+  }
+  cleaned.views=[{state:'frozen',ySplit:1}];cleaned.autoFilter={from:{row:1,column:1},to:{row:Math.max(1,cleaned.rowCount),column:cleaned.columnCount}};
+  return cleaned;
+ }
+ const lastWeek=qualified.filter(x=>x.week),other=qualified.filter(x=>!x.week);
+ buildActionSheet('Last Week - Action',lastWeek);
+ buildActionSheet('Other Outstanding',other);
+ const sum=output.addWorksheet('Checker Summary');sum.addRow(['LEARNING COACH ATTESTATIONS REQUIRING ATTENTION']);sum.addRow(['Last week',start+' through '+end]);sum.addRow(['Grade range','3–8']);sum.addRow(['Last week action items',lastWeek.length]);sum.addRow(['Other outstanding action items',other.length]);sum.addRow(['Action items displayed',qualified.length]);sum.addRow(['Signed and pending teacher review',counters.pending]);sum.addRow(['Reviewed, attendance not updated',counters.update]);sum.addRow(['Completed entries excluded',counters.completed]);sum.addRow(['Note','Last Week - Action includes only signatures in selected range; Other Outstanding includes all remaining action items. Completed forms are excluded.']);sum.addRow([]);
+ const headings=['Student ID','First Name','Last Name','Grade','Homeroom Teacher','Attestation #','LC signed date','Activity date','Teacher review','Verification status','Attendance updated','Checker flags'];const header=sum.addRow(headings);header.font={bold:true,color:{argb:'FFFFFFFF'}};header.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF173B64'}};for(const rec of summary)sum.addRow(rec);sum.columns=[{width:14},{width:20},{width:22},{width:10},{width:25},{width:16},{width:18},{width:18},{width:18},{width:21},{width:20},{width:50}];sum.views=[{state:'frozen',ySplit:header.number}];sum.autoFilter={from:{row:header.number,column:1},to:{row:Math.max(header.number,sum.rowCount),column:12}};
+ setStatus(`Found ${qualified.length.toLocaleString()} qualifying attestation entries in grades 3–8. Preparing filtered download…`);await new Promise(r=>setTimeout(r,25));const data=await output.xlsx.writeBuffer();const blob=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`Attestation_Action_Items_Split_Grades_3-8.xlsx`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),15000);setStatus(`Done! Download includes ${qualified.length.toLocaleString()} outstanding attestation entries (grades 3–8).\n${lastWeek.length.toLocaleString()} submitted in selected week; ${other.length.toLocaleString()} other outstanding entries.\n${counters.pending.toLocaleString()} attestations need teacher review.\n${counters.update.toLocaleString()} reviewed attestations need attendance updating.\n${counters.completed.toLocaleString()} completed attestations excluded.\n\nAction items are split between Last Week - Action and Other Outstanding tabs. Each has its own row and a Checker Action column. New submissions are not highlighted unless they require action. Confirm statuses in Connexus before changing attendance.`)
+ }catch(e){console.error(e);setStatus('Unable to process this workbook: '+e.message,true)}finally{run.disabled=false}});
+})();
+</script></body></html>
